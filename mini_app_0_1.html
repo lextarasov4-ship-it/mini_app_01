@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2048 Game</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 10px;
+            overflow: hidden;
+        }
+
+        .game-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 48px;
+            color: #776e65;
+            font-weight: bold;
+        }
+
+        .score-container {
+            background: #bbada0;
+            padding: 10px 20px;
+            border-radius: 8px;
+            color: white;
+            text-align: center;
+        }
+
+        .score-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .score-value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: #8f7a66;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: #9f8a76;
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .grid-container {
+            background: #bbada0;
+            border-radius: 12px;
+            padding: 10px;
+            position: relative;
+            aspect-ratio: 1;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 10px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .cell {
+            background: rgba(238, 228, 218, 0.35);
+            border-radius: 8px;
+        }
+
+        .tile {
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 32px;
+            font-weight: bold;
+            border-radius: 8px;
+            transition: all 0.15s ease-in-out;
+            width: calc((100% - 40px) / 4);
+            height: calc((100% - 40px) / 4);
+        }
+
+        /* Tile colors based on value */
+        .tile-2 { background: #eee4da; color: #776e65; }
+        .tile-4 { background: #ede0c8; color: #776e65; }
+        .tile-8 { background: #f2b179; color: #f9f6f2; }
+        .tile-16 { background: #f59563; color: #f9f6f2; }
+        .tile-32 { background: #f67c5f; color: #f9f6f2; }
+        .tile-64 { background: #f65e3b; color: #f9f6f2; }
+        .tile-128 { background: #edcf72; color: #f9f6f2; font-size: 28px; }
+        .tile-256 { background: #edcc61; color: #f9f6f2; font-size: 28px; }
+        .tile-512 { background: #edc850; color: #f9f6f2; font-size: 28px; }
+        .tile-1024 { background: #edc53f; color: #f9f6f2; font-size: 24px; }
+        .tile-2048 { background: #edc22e; color: #f9f6f2; font-size: 24px; }
+        .tile-super { background: #3c3a32; color: #f9f6f2; font-size: 20px; }
+
+        .tile-new {
+            animation: appear 0.2s;
+        }
+
+        .tile-merged {
+            animation: pop 0.2s;
+        }
+
+        @keyframes appear {
+            0% { transform: scale(0); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .game-over-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(238, 228, 218, 0.7);
+            border-radius: 12px;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .game-over-overlay.active {
+            display: flex;
+        }
+
+        .game-over-text {
+            font-size: 48px;
+            font-weight: bold;
+            color: #776e65;
+            margin-bottom: 20px;
+        }
+
+        .instructions {
+            margin-top: 15px;
+            text-align: center;
+            color: #776e65;
+            font-size: 14px;
+        }
+
+        @media (max-width: 500px) {
+            h1 { font-size: 36px; }
+            .tile { font-size: 28px; }
+            .tile-128, .tile-256, .tile-512 { font-size: 24px; }
+            .tile-1024, .tile-2048 { font-size: 20px; }
+            .tile-super { font-size: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1>2048</h1>
+            <div class="score-container">
+                <div class="score-label">Score</div>
+                <div class="score-value" id="score">0</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="game.restart()">New Game</button>
+        </div>
+
+        <div class="grid-container">
+            <div class="grid">
+                <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+                <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+                <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+                <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+            </div>
+            <div id="tiles-container"></div>
+            <div class="game-over-overlay" id="gameOverOverlay">
+                <div class="game-over-text">Game Over!</div>
+                <button class="btn" onclick="game.restart()">Try Again</button>
+            </div>
+        </div>
+
+        <div class="instructions">
+            Use arrow keys or swipe to move tiles. Combine tiles with the same number to reach 2048!
+        </div>
+    </div>
+
+    <script>
+        // Initialize Telegram WebApp
+        if (window.Telegram && window.Telegram.WebApp) {
+            const tg = window.Telegram.WebApp;
+            tg.ready();
+            tg.expand();
+            // Adapt to Telegram theme
+            document.body.style.background = tg.themeParams.bg_color || 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+        }
+
+        // Game implementation
+        class Game2048 {
+            constructor() {
+                this.gridSize = 4;
+                this.grid = [];
+                this.score = 0;
+                this.tilesContainer = document.getElementById('tiles-container');
+                this.scoreElement = document.getElementById('score');
+                this.gameOverOverlay = document.getElementById('gameOverOverlay');
+                this.touchStartX = 0;
+                this.touchStartY = 0;
+                this.initGame();
+                this.setupControls();
+            }
+
+            // Initialize the game board and generate starting tiles
+            initGame() {
+                this.grid = Array(this.gridSize).fill(null).map(() => Array(this.gridSize).fill(0));
+                this.score = 0;
+                this.updateScore();
+                this.gameOverOverlay.classList.remove('active');
+                this.tilesContainer.innerHTML = '';
+                
+                // Generate two starting tiles
+                this.generateTile();
+                this.generateTile();
+                this.render();
+            }
+
+            // Set up keyboard and touch controls
+            setupControls() {
+                // Keyboard controls
+                document.addEventListener('keydown', (e) => {
+                    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                        e.preventDefault();
+                        const direction = e.key.replace('Arrow', '').toLowerCase();
+                        this.move(direction);
+                    }
+                });
+
+                // Touch controls
+                this.tilesContainer.addEventListener('touchstart', (e) => {
+                    this.touchStartX = e.touches[0].clientX;
+                    this.touchStartY = e.touches[0].clientY;
+                }, { passive: true });
+
+                this.tilesContainer.addEventListener('touchend', (e) => {
+                    if (!this.touchStartX || !this.touchStartY) return;
+
+                    const touchEndX = e.changedTouches[0].clientX;
+                    const touchEndY = e.changedTouches[0].clientY;
+
+                    const diffX = touchEndX - this.touchStartX;
+                    const diffY = touchEndY - this.touchStartY;
+
+                    const minSwipeDistance = 30;
+
+                    if (Math.abs(diffX) > Math.abs(diffY)) {
+                        if (Math.abs(diffX) > minSwipeDistance) {
+                            this.move(diffX > 0 ? 'right' : 'left');
+                        }
+                    } else {
+                        if (Math.abs(diffY) > minSwipeDistance) {
+                            this.move(diffY > 0 ? 'down' : 'up');
+                        }
+                    }
+
+                    this.touchStartX = 0;
+                    this.touchStartY = 0;
+                }, { passive: true });
+            }
+
+            // Generate a new tile (2 or 4) in a random empty cell
+            generateTile() {
+                const emptyCells = [];
+                for (let r = 0; r < this.gridSize; r++) {
+                    for (let c = 0; c < this.gridSize; c++) {
+                        if (this.grid[r][c] === 0) {
+                            emptyCells.push({ r, c });
+                        }
+                    }
+                }
+
+                if (emptyCells.length > 0) {
+                    const { r, c } = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                    this.grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+                    return true;
+                }
+                return false;
+            }
+
+            // Main move function - handles all four directions
+            move(direction) {
+                let moved = false;
+                const oldGrid = JSON.parse(JSON.stringify(this.grid));
+
+                // Rotate grid based on direction to simplify logic
+                if (direction === 'up') this.rotateGridCCW();
+                else if (direction === 'down') this.rotateGridCW();
+                else if (direction === 'right') {
+                    this.rotateGridCW();
+                    this.rotateGridCW();
+                }
+
+                // Process each row (left direction after rotation)
+                for (let r = 0; r < this.gridSize; r++) {
+                    const row = this.grid[r].filter(val => val !== 0);
+                    const merged = [];
+                    
+                    for (let i = 0; i < row.length; i++) {
+                        if (i < row.length - 1 && row[i] === row[i + 1]) {
+                            merged.push(row[i] * 2);
+                            this.score += row[i] * 2;
+                            i++; // Skip next tile
+                        } else {
+                            merged.push(row[i]);
+                        }
+                    }
+                    
+                    while (merged.length < this.gridSize) {
+                        merged.push(0);
+                    }
+                    
+                    this.grid[r] = merged;
+                }
+
+                // Rotate back
+                if (direction === 'up') this.rotateGridCW();
+                else if (direction === 'down') this.rotateGridCCW();
+                else if (direction === 'right') {
+                    this.rotateGridCW();
+                    this.rotateGridCW();
+                }
+
+                // Check if the grid changed
+                moved = JSON.stringify(oldGrid) !== JSON.stringify(this.grid);
+
+                if (moved) {
+                    this.generateTile();
+                    this.render();
+                    this.updateScore();
+                    
+                    if (this.checkGameOver()) {
+                        this.gameOverOverlay.classList.add('active');
+                        // BACKEND INTEGRATION POINT: Send final score to server
+                        // this.sendScoreToBackend(this.score);
+                    }
+                }
+            }
+
+            // Rotate grid 90 degrees clockwise
+            rotateGridCW() {
+                const n = this.gridSize;
+                const rotated = Array(n).fill(null).map(() => Array(n).fill(0));
+                for (let r = 0; r < n; r++) {
+                    for (let c = 0; c < n; c++) {
+                        rotated[c][n - 1 - r] = this.grid[r][c];
+                    }
+                }
+                this.grid = rotated;
+            }
+
+            // Rotate grid 90 degrees counter-clockwise
+            rotateGridCCW() {
+                const n = this.gridSize;
+                const rotated = Array(n).fill(null).map(() => Array(n).fill(0));
+                for (let r = 0; r < n; r++) {
+                    for (let c = 0; c < n; c++) {
+                        rotated[n - 1 - c][r] = this.grid[r][c];
+                    }
+                }
+                this.grid = rotated;
+            }
+
+            // Check if no valid moves are available
+            checkGameOver() {
+                // Check for empty cells
+                for (let r = 0; r < this.gridSize; r++) {
+                    for (let c = 0; c < this.gridSize; c++) {
+                        if (this.grid[r][c] === 0) return false;
+                    }
+                }
+
+                // Check for possible merges
+                for (let r = 0; r < this.gridSize; r++) {
+                    for (let c = 0; c < this.gridSize; c++) {
+                        const current = this.grid[r][c];
+                        if (c < this.gridSize - 1 && current === this.grid[r][c + 1]) return false;
+                        if (r < this.gridSize - 1 && current === this.grid[r + 1][c]) return false;
+                    }
+                }
+
+                return true;
+            }
+
+            // Render tiles on the grid
+            render() {
+                this.tilesContainer.innerHTML = '';
+                const containerWidth = this.tilesContainer.parentElement.offsetWidth - 20;
+                const cellSize = (containerWidth - 30) / 4;
+
+                for (let r = 0; r < this.gridSize; r++) {
+                    for (let c = 0; c < this.gridSize; c++) {
+                        const value = this.grid[r][c];
+                        if (value !== 0) {
+                            const tile = document.createElement('div');
+                            tile.className = `tile tile-${value > 2048 ? 'super' : value}`;
+                            tile.textContent = value;
+                            tile.style.left = `${10 + c * (cellSize + 10)}px`;
+                            tile.style.top = `${10 + r * (cellSize + 10)}px`;
+                            this.tilesContainer.appendChild(tile);
+                        }
+                    }
+                }
+            }
+
+            // Update score display
+            updateScore() {
+                this.scoreElement.textContent = this.score;
+            }
+
+            // Restart the game
+            restart() {
+                this.initGame();
+                // BACKEND INTEGRATION POINT: Notify server of game restart
+                // this.notifyGameRestart();
+            }
+
+            // BACKEND INTEGRATION POINT: Send score to backend
+            // Uncomment and implement when backend is ready
+            /*
+            async sendScoreToBackend(score) {
+                try {
+                    const response = await fetch('https://your-backend-api.com/api/scores', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            userId: window.Telegram?.WebApp?.initDataUnsafe?.user?.id,
+                            score: score,
+                            timestamp: new Date().toISOString()
+                        })
+                    });
+                    const data = await response.json();
+                    console.log('Score saved:', data);
+                } catch (error) {
+                    console.error('Error saving score:', error);
+                }
+            }
+
+            async loadHighScore() {
+                try {
+                    const userId = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
+                    const response = await fetch(`https://your-backend-api.com/api/scores/${userId}`);
+                    const data = await response.json();
+                    return data.highScore;
+                } catch (error) {
+                    console.error('Error loading high score:', error);
+                    return 0;
+                }
+            }
+            */
+        }
+
+        // Initialize the game
+        const game = new Game2048();
+    </script>
+</body>
+</html>
